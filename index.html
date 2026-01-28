@@ -1,0 +1,2148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Delvx – Decentralized Streaming on Solana</title>
+<script src="https://unpkg.com/@solana/web3.js@latest/lib/index.iife.min.js"></script>
+<script src="https://bundle.run/buffer@6.0.3"></script>
+<style>
+:root {
+  --bg: #0e0e10;
+  --bg2: #18181b;
+  --bg3: #1f1f23;
+  --border: #303036;
+  --purple: #9147ff;
+  --purple2: #772ce8;
+  --green: #00f593;
+  --blue: #00d4ff;
+  --red: #f02849;
+  --orange: #ff7f00;
+  --yellow: #ffc107;
+  --text: #efeff1;
+  --text2: #adadb8;
+  --text3: #71717a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* Auth */
+.auth-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.95); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+.auth-overlay.hidden { display: none; }
+.auth-box { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 40px; width: 400px; max-width: 95vw; text-align: center; }
+.auth-logo { font-size: 36px; font-weight: 800; background: linear-gradient(135deg, var(--purple), var(--blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.auth-sub { color: var(--text2); margin: 8px 0 24px; font-size: 14px; }
+.auth-input { width: 100%; padding: 14px 18px; background: var(--bg); border: 2px solid var(--border); border-radius: 10px; color: var(--text); font-size: 15px; margin-bottom: 14px; }
+.auth-input:focus { outline: none; border-color: var(--purple); }
+.auth-btn { width: 100%; padding: 14px; background: var(--purple); border: none; border-radius: 10px; color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: .2s; }
+.auth-btn:hover:not(:disabled) { background: var(--purple2); transform: translateY(-2px); }
+.auth-btn:disabled { opacity: .5; cursor: not-allowed; }
+.wallet-info { margin-top: 20px; padding: 16px; background: rgba(0,245,147,.1); border: 1px solid rgba(0,245,147,.3); border-radius: 10px; }
+.wallet-info .addr { font-family: monospace; font-size: 12px; color: var(--green); word-break: break-all; margin-top: 6px; }
+.net-badge { display: inline-block; margin-top: 10px; padding: 4px 12px; background: var(--orange); color: #000; font-size: 11px; font-weight: 700; border-radius: 12px; }
+
+/* App */
+.app { display: none; }
+.app.active { display: block; }
+
+/* Navbar */
+.navbar { background: var(--bg2); border-bottom: 1px solid var(--border); height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; position: sticky; top: 0; z-index: 100; }
+.nav-left { display: flex; align-items: center; gap: 20px; }
+.logo { font-size: 22px; font-weight: 800; background: linear-gradient(135deg, var(--purple), var(--blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; cursor: pointer; }
+.nav-links { display: flex; gap: 6px; }
+.nav-link { padding: 8px 14px; color: var(--text2); font-size: 14px; font-weight: 600; border-radius: 6px; cursor: pointer; }
+.nav-link:hover, .nav-link.active { color: var(--text); background: var(--bg3); }
+.nav-right { display: flex; align-items: center; gap: 12px; }
+.sol-bal { padding: 6px 12px; background: rgba(0,245,147,.1); border: 1px solid rgba(0,245,147,.3); border-radius: 6px; font-size: 13px; color: var(--green); font-weight: 700; font-family: monospace; }
+.nav-btn { padding: 8px 16px; background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.nav-btn:hover { background: var(--border); }
+.nav-btn.live { background: var(--red); border-color: var(--red); }
+.nav-btn.live.active { background: var(--green); border-color: var(--green); color: #000; }
+.user-info { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+.user-info:hover { background: var(--bg3); }
+.user-avatar { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--purple); }
+
+/* Layout */
+.main-wrap { display: flex; min-height: calc(100vh - 52px); }
+
+/* Sidebar */
+.sidebar { width: 220px; background: var(--bg2); border-right: 1px solid var(--border); overflow-y: auto; flex-shrink: 0; }
+.side-section { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.side-title { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; padding: 0 14px; margin-bottom: 8px; }
+.channel { display: flex; align-items: center; gap: 10px; padding: 6px 14px; cursor: pointer; }
+.channel:hover { background: var(--bg3); }
+.ch-avatar { width: 30px; height: 30px; border-radius: 50%; position: relative; }
+.ch-avatar img { width: 100%; height: 100%; border-radius: 50%; }
+.live-dot { position: absolute; bottom: 0; right: 0; width: 10px; height: 10px; background: var(--red); border-radius: 50%; border: 2px solid var(--bg2); }
+.ch-info { flex: 1; min-width: 0; }
+.ch-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-cat { font-size: 11px; color: var(--text3); }
+.ch-viewers { font-size: 11px; color: var(--text3); display: flex; align-items: center; gap: 4px; }
+
+/* Content */
+.content { flex: 1; overflow-y: auto; padding: 20px; }
+
+/* Browse */
+.browse-header h1 { font-size: 28px; margin-bottom: 6px; }
+.browse-header p { color: var(--text2); font-size: 14px; margin-bottom: 20px; }
+.cat-tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+.cat-tab { padding: 8px 16px; background: var(--bg2); border: 1px solid var(--border); border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.cat-tab:hover { border-color: var(--purple); }
+.cat-tab.active { background: var(--purple); border-color: var(--purple); }
+.streams-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.stream-card { background: var(--bg2); border-radius: 10px; overflow: hidden; cursor: pointer; transition: .2s; }
+.stream-card:hover { transform: translateY(-4px); box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.stream-thumb { position: relative; aspect-ratio: 16/9; background: var(--bg3); }
+.stream-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.stream-thumb iframe { width: 100%; height: 100%; border: none; }
+.badge { position: absolute; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+.badge.live { top: 8px; left: 8px; background: var(--red); }
+.badge.viewers { bottom: 8px; left: 8px; background: rgba(0,0,0,.85); display: flex; align-items: center; gap: 4px; }
+.stream-meta { padding: 12px; display: flex; gap: 10px; }
+.stream-meta img { width: 40px; height: 40px; border-radius: 50%; cursor: pointer; }
+.stream-info { flex: 1; min-width: 0; }
+.stream-title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stream-user { font-size: 13px; color: var(--text2); cursor: pointer; }
+.stream-user:hover { color: var(--purple); text-decoration: underline; }
+.stream-cat { font-size: 12px; color: var(--purple); }
+
+/* My Active Stream Banner */
+.my-stream-banner { display: none; background: linear-gradient(135deg, var(--red), var(--purple)); padding: 12px 20px; margin-bottom: 20px; border-radius: 10px; }
+.my-stream-banner.active { display: flex; align-items: center; justify-content: space-between; }
+.my-stream-info { display: flex; align-items: center; gap: 12px; }
+.my-stream-info .live-indicator { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.my-stream-info .live-indicator .dot { width: 10px; height: 10px; background: #fff; border-radius: 50%; animation: pulse 1.5s infinite; }
+.my-stream-actions { display: flex; gap: 10px; }
+.my-stream-actions button { padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; border: none; }
+.my-stream-actions .preview-btn { background: #fff; color: #000; }
+.my-stream-actions .end-btn { background: rgba(0,0,0,.3); color: #fff; border: 1px solid rgba(255,255,255,.3); }
+
+/* Profile Page */
+.profile-page { display: none; }
+.profile-header { background: linear-gradient(135deg, var(--purple), var(--blue)); padding: 40px; border-radius: 16px; margin-bottom: 24px; position: relative; }
+.profile-header-content { display: flex; align-items: center; gap: 24px; }
+.profile-avatar { width: 120px; height: 120px; border-radius: 50%; border: 4px solid #fff; }
+.profile-info h1 { font-size: 32px; margin-bottom: 4px; }
+.profile-info .wallet { font-family: monospace; font-size: 12px; opacity: .8; margin-bottom: 12px; }
+.profile-stats { display: flex; gap: 24px; }
+.profile-stat { text-align: center; }
+.profile-stat .value { font-size: 24px; font-weight: 800; }
+.profile-stat .label { font-size: 12px; opacity: .8; }
+.profile-actions { position: absolute; top: 20px; right: 20px; display: flex; gap: 10px; }
+.profile-actions button { padding: 10px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; border: none; }
+.profile-actions .follow-btn { background: #fff; color: var(--purple); }
+.profile-actions .tip-btn { background: var(--green); color: #000; }
+.profile-actions .edit-btn { background: rgba(255,255,255,.2); color: #fff; }
+.live-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--red); padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 700; margin-left: 12px; }
+.live-badge .dot { width: 8px; height: 8px; background: #fff; border-radius: 50%; animation: pulse 1.5s infinite; }
+
+.profile-tabs { display: flex; gap: 4px; margin-bottom: 20px; background: var(--bg2); padding: 4px; border-radius: 8px; width: fit-content; }
+.profile-tab { padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600; color: var(--text2); }
+.profile-tab.active { background: var(--purple); color: #fff; }
+.profile-tab:hover:not(.active) { background: var(--bg3); }
+
+.profile-content { background: var(--bg2); border-radius: 12px; padding: 20px; }
+.profile-section-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+
+/* Stats Cards */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.stat-card { background: var(--bg3); border-radius: 12px; padding: 20px; text-align: center; }
+.stat-card .icon { font-size: 32px; margin-bottom: 8px; }
+.stat-card .value { font-size: 28px; font-weight: 800; color: var(--green); }
+.stat-card .label { font-size: 13px; color: var(--text2); margin-top: 4px; }
+.stat-card.purple .value { color: var(--purple); }
+.stat-card.blue .value { color: var(--blue); }
+.stat-card.orange .value { color: var(--orange); }
+
+/* Tips History */
+.tips-list { display: flex; flex-direction: column; gap: 12px; }
+.tip-item { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--bg3); border-radius: 8px; }
+.tip-item img { width: 40px; height: 40px; border-radius: 50%; }
+.tip-item .info { flex: 1; }
+.tip-item .name { font-weight: 600; }
+.tip-item .time { font-size: 12px; color: var(--text3); }
+.tip-item .amount { font-weight: 700; color: var(--green); }
+
+/* Followers/Following List */
+.users-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.user-card { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--bg3); border-radius: 8px; cursor: pointer; }
+.user-card:hover { background: var(--border); }
+.user-card img { width: 48px; height: 48px; border-radius: 50%; }
+.user-card .name { font-weight: 600; }
+.user-card .stats { font-size: 12px; color: var(--text3); }
+
+/* Stream View */
+.stream-view { display: none; position: fixed; inset: 0; top: 52px; background: var(--bg); z-index: 50; }
+.stream-view.active { display: flex; }
+.stream-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.video-wrap { background: #000; aspect-ratio: 16/9; max-height: 70vh; position: relative; }
+.video-wrap iframe { width: 100%; height: 100%; border: none; }
+.video-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text3); gap: 12px; background: #000; }
+.video-placeholder.hidden { display: none; }
+.video-placeholder .icon { font-size: 60px; opacity: .4; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+.stream-bar { padding: 16px 20px; background: var(--bg2); border-bottom: 1px solid var(--border); }
+.stream-bar-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.stream-bar-left { display: flex; gap: 14px; flex: 1; }
+.streamer-avatar { width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--purple); cursor: pointer; }
+.stream-bar-info h2 { font-size: 18px; margin-bottom: 4px; }
+.streamer-name { color: var(--purple); font-weight: 700; cursor: pointer; }
+.streamer-name:hover { text-decoration: underline; }
+.stream-bar-cat { color: var(--text2); font-size: 13px; }
+.stream-viewers { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--text2); }
+.red-dot { width: 8px; height: 8px; background: var(--red); border-radius: 50%; animation: pulse 1.5s infinite; }
+.stream-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.action-btn { padding: 10px 20px; border-radius: 6px; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; border: none; transition: .2s; }
+.action-btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
+.action-btn.back { background: var(--bg3); color: var(--text); }
+.action-btn.follow { background: var(--purple); color: #fff; }
+.action-btn.tip { background: var(--green); color: #000; }
+.action-btn.giveaway { background: linear-gradient(135deg, var(--purple), var(--orange)); color: #fff; }
+
+/* Chat Panel */
+.chat-panel { width: 340px; background: var(--bg2); border-left: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+.chat-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.chat-header h3 { font-size: 14px; }
+.chat-tabs { display: flex; gap: 4px; }
+.chat-tab { padding: 4px 12px; font-size: 12px; font-weight: 600; border-radius: 4px; cursor: pointer; color: var(--text3); }
+.chat-tab.active { background: var(--purple); color: #fff; }
+.chat-msgs { flex: 1; overflow-y: auto; padding: 12px; }
+.msg { margin-bottom: 8px; font-size: 13px; line-height: 1.4; animation: msgIn .2s; }
+@keyframes msgIn { from { opacity: 0; transform: translateX(-10px); } }
+.msg .sender { font-weight: 700; cursor: pointer; }
+.msg .sender:hover { text-decoration: underline; }
+.msg.system { color: var(--yellow); font-style: italic; padding: 8px; background: rgba(255,193,7,.1); border-radius: 6px; }
+.msg.tip-msg { padding: 10px; background: rgba(0,245,147,.1); border-left: 3px solid var(--green); border-radius: 6px; margin: 6px 0; }
+.msg.giveaway-msg { padding: 14px; background: linear-gradient(135deg, rgba(145,71,255,.15), rgba(255,127,0,.15)); border: 1px solid var(--purple); border-radius: 10px; margin: 10px 0; }
+.claim-btn { display: inline-block; margin-top: 10px; padding: 8px 16px; background: var(--purple); color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.claim-btn:hover:not(:disabled) { background: var(--purple2); }
+.claim-btn:disabled { opacity: .5; cursor: not-allowed; }
+.chat-input-wrap { padding: 12px; border-top: 1px solid var(--border); }
+.chat-input-row { display: flex; gap: 8px; }
+.chat-input { flex: 1; padding: 10px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 14px; resize: none; }
+.chat-input:focus { outline: none; border-color: var(--purple); }
+.chat-send { padding: 10px 18px; background: var(--purple); border: none; border-radius: 6px; color: #fff; font-weight: 700; cursor: pointer; }
+
+/* Global Chat */
+.global-fab { position: fixed; bottom: 24px; right: 24px; width: 56px; height: 56px; background: linear-gradient(135deg, var(--purple), var(--blue)); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 6px 24px rgba(145,71,255,.5); z-index: 200; font-size: 24px; transition: .2s; }
+.global-fab:hover { transform: scale(1.1); }
+.global-panel { position: fixed; right: -400px; top: 52px; bottom: 0; width: 380px; background: var(--bg2); border-left: 1px solid var(--border); z-index: 150; transition: right .3s; display: flex; flex-direction: column; }
+.global-panel.open { right: 0; }
+.global-header { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.global-header h3 { font-size: 15px; }
+.close-btn { width: 30px; height: 30px; background: var(--bg3); border: none; border-radius: 6px; color: var(--text); font-size: 18px; cursor: pointer; }
+
+/* Modals */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 1000; }
+.modal-overlay.active { display: flex; }
+.modal { background: var(--bg3); border: 1px solid var(--border); border-radius: 12px; padding: 24px; width: 400px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+.modal h3 { font-size: 18px; margin-bottom: 6px; }
+.modal p { color: var(--text2); font-size: 13px; margin-bottom: 16px; }
+.modal-input { width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 15px; margin-bottom: 10px; }
+.modal-input:focus { outline: none; border-color: var(--purple); }
+.modal-info { padding: 12px; background: var(--bg); border-radius: 6px; margin-bottom: 16px; font-size: 13px; }
+.modal-row { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.modal-label { color: var(--text3); }
+.modal-val { font-weight: 600; }
+.modal-val.green { color: var(--green); }
+.modal-val.yellow { color: var(--yellow); }
+.modal-btns { display: flex; gap: 10px; }
+.modal-btn { flex: 1; padding: 12px; border: none; border-radius: 6px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.modal-btn.cancel { background: var(--bg); color: var(--text); }
+.modal-btn.confirm { background: var(--purple); color: #fff; }
+.modal-btn.confirm.green { background: var(--green); color: #000; }
+.modal-btn.confirm.red { background: var(--red); color: #fff; }
+
+/* Notifications */
+.notif { position: fixed; top: 70px; right: 20px; background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 14px 18px; max-width: 340px; box-shadow: 0 6px 24px rgba(0,0,0,.5); animation: notifIn .3s; z-index: 2000; }
+@keyframes notifIn { from { opacity: 0; transform: translateX(100px); } }
+.notif.success { border-left: 4px solid var(--green); }
+.notif.error { border-left: 4px solid var(--red); }
+.notif.tip { border-left: 4px solid var(--green); }
+.notif-title { font-weight: 700; margin-bottom: 4px; }
+.notif-text { font-size: 13px; color: var(--text2); }
+.notif-close { position: absolute; top: 6px; right: 8px; background: none; border: none; color: var(--text3); cursor: pointer; font-size: 16px; }
+
+/* Responsive */
+@media (max-width: 1000px) {
+  .sidebar { width: 60px; }
+  .side-title, .ch-info { display: none; }
+  .channel { justify-content: center; padding: 8px; }
+  .chat-panel { width: 280px; }
+}
+@media (max-width: 768px) {
+  .sidebar { display: none; }
+  .chat-panel { position: fixed; right: -100%; width: 100%; z-index: 100; transition: right .3s; }
+  .streams-grid { grid-template-columns: 1fr; }
+  .profile-header-content { flex-direction: column; text-align: center; }
+  .profile-stats { justify-content: center; }
+}
+</style>
+</head>
+<body>
+
+<!-- Auth Overlay -->
+<div class="auth-overlay" id="authOverlay">
+  <div class="auth-box">
+    <div class="auth-logo">⚡ Delvx</div>
+    <div class="auth-sub">Decentralized Streaming on Solana</div>
+    <input type="text" class="auth-input" id="usernameInput" placeholder="Choose username" maxlength="20">
+    <button class="auth-btn" id="connectBtn" onclick="connectWallet()">
+      <span>👻</span> Connect Phantom
+    </button>
+    <div class="wallet-info" id="walletInfo" style="display:none;">
+      <div style="color:var(--green);font-weight:600;">✅ Wallet Connected</div>
+      <div class="addr" id="walletAddr"></div>
+      <div class="net-badge">DEVNET</div>
+    </div>
+    <button class="auth-btn" id="enterBtn" onclick="enterApp()" style="display:none;margin-top:14px;">
+      🚀 Enter Delvx
+    </button>
+  </div>
+</div>
+
+<!-- Main App -->
+<div class="app" id="app">
+  
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <div class="logo" onclick="showBrowse()">⚡ Delvx</div>
+      <div class="nav-links">
+        <div class="nav-link active" id="browseLink" onclick="showBrowse()">Browse</div>
+        <div class="nav-link" id="followingLink" onclick="showFollowing()">Following</div>
+      </div>
+    </div>
+    <div class="nav-right">
+      <div class="sol-bal" id="solBalance">◎ 0.00</div>
+      <button class="nav-btn live" id="goLiveNavBtn" onclick="showGoLiveModal()">🔴 Go Live</button>
+      <button class="nav-btn" onclick="toggleGlobalChat()">🌍 Global</button>
+      <div class="user-info" onclick="openMyProfile()">
+        <img class="user-avatar" id="userAvatar">
+        <span id="displayName" style="font-weight:600;font-size:14px;"></span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Layout -->
+  <div class="main-wrap">
+    
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="side-section">
+        <div class="side-title">Recommended</div>
+        <div id="recommendedChannels"></div>
+      </div>
+      <div class="side-section">
+        <div class="side-title">Followed</div>
+        <div id="followedChannels"></div>
+      </div>
+    </aside>
+
+    <!-- Content Area -->
+    <main class="content" id="content">
+      <!-- My Active Stream Banner -->
+      <div class="my-stream-banner" id="myStreamBanner">
+        <div class="my-stream-info">
+          <div class="live-indicator">
+            <div class="dot"></div>
+            <span>YOU ARE LIVE</span>
+          </div>
+          <span id="myStreamTitle" style="margin-left:12px;opacity:.8;"></span>
+        </div>
+        <div class="my-stream-actions">
+          <button class="preview-btn" onclick="previewMyStream()">👁️ Preview</button>
+          <button class="end-btn" onclick="confirmEndStream()">⏹️ End Stream</button>
+        </div>
+      </div>
+
+      <!-- Browse Page -->
+      <div id="browsePage">
+        <div class="browse-header">
+          <h1>Live Channels</h1>
+          <p>Decentralized streams powered by Livepeer & Solana</p>
+        </div>
+        <div class="cat-tabs" id="categoryTabs">
+          <div class="cat-tab active" onclick="filterCategory('all')">All</div>
+          <div class="cat-tab" onclick="filterCategory('gaming')">Gaming</div>
+          <div class="cat-tab" onclick="filterCategory('irl')">IRL</div>
+          <div class="cat-tab" onclick="filterCategory('music')">Music</div>
+          <div class="cat-tab" onclick="filterCategory('crypto')">Crypto</div>
+          <div class="cat-tab" onclick="filterCategory('creative')">Creative</div>
+        </div>
+        <div class="streams-grid" id="streamsGrid"></div>
+      </div>
+
+      <!-- Profile Page -->
+      <div id="profilePage" class="profile-page">
+        <div class="profile-header" id="profileHeader">
+          <div class="profile-header-content">
+            <img class="profile-avatar" id="profileAvatar" src="">
+            <div class="profile-info">
+              <h1>
+                <span id="profileUsername">Username</span>
+                <span class="live-badge" id="profileLiveBadge" style="display:none;">
+                  <span class="dot"></span> LIVE
+                </span>
+              </h1>
+              <div class="wallet" id="profileWallet">Wallet Address</div>
+              <div class="profile-stats">
+                <div class="profile-stat">
+                  <div class="value" id="profileFollowers">0</div>
+                  <div class="label">Followers</div>
+                </div>
+                <div class="profile-stat">
+                  <div class="value" id="profileFollowing">0</div>
+                  <div class="label">Following</div>
+                </div>
+                <div class="profile-stat">
+                  <div class="value" id="profileTipsReceived">0</div>
+                  <div class="label">SOL Received</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="profile-actions" id="profileActions"></div>
+        </div>
+
+        <div class="profile-tabs">
+          <div class="profile-tab active" onclick="switchProfileTab('overview')">Overview</div>
+          <div class="profile-tab" onclick="switchProfileTab('streams')">Streams</div>
+          <div class="profile-tab" onclick="switchProfileTab('tips')">Tips</div>
+          <div class="profile-tab" onclick="switchProfileTab('followers')">Followers</div>
+        </div>
+
+        <div class="profile-content" id="profileContent">
+          <!-- Dynamic content loaded here -->
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Stream View -->
+  <div class="stream-view" id="streamView">
+    <div class="stream-main">
+      <div class="video-wrap" id="videoWrap">
+        <!-- Livepeer iframe will be inserted here -->
+        <div class="video-placeholder" id="videoPlaceholder">
+          <div class="icon">📺</div>
+          <div id="videoStatus">Stream starting soon...</div>
+        </div>
+      </div>
+      <div class="stream-bar">
+        <div class="stream-bar-row">
+          <div class="stream-bar-left">
+            <img class="streamer-avatar" id="streamAvatar" onclick="openProfile(currentStream?.owner_wallet)">
+            <div class="stream-bar-info">
+              <h2 id="streamTitle">Stream Title</h2>
+              <div>
+                <span class="streamer-name" id="streamStreamer" onclick="openProfile(currentStream?.owner_wallet)">Streamer</span> 
+                • <span class="stream-bar-cat" id="streamCategory">Category</span>
+              </div>
+              <div class="stream-viewers"><div class="red-dot"></div><span id="streamViewers">0</span> viewers</div>
+            </div>
+          </div>
+          <div class="stream-actions">
+            <button class="action-btn back" onclick="closeStream()">← Back</button>
+            <button class="action-btn follow" id="followBtn" onclick="toggleFollow()">❤️ Follow</button>
+            <button class="action-btn tip" onclick="showStreamTipModal()">💎 Tip (20%)</button>
+           
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stream Chat -->
+    <div class="chat-panel" id="streamChatPanel">
+      <div class="chat-header">
+        <h3>Stream Chat</h3>
+      </div>
+      <div class="chat-msgs" id="streamChatMsgs"></div>
+      <div class="chat-input-wrap">
+        <div class="chat-input-row">
+          <textarea class="chat-input" id="streamChatInput" placeholder="Send a message..." rows="1"></textarea>
+          <button class="chat-send" onclick="sendStreamChat()">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Global Chat Panel -->
+<div class="global-fab" onclick="toggleGlobalChat()">🌍</div>
+<div class="global-panel" id="globalPanel">
+  <div class="global-header">
+    <h3>🌍 Global Chat</h3>
+    <button class="close-btn" onclick="toggleGlobalChat()">×</button>
+  </div>
+  <div class="chat-msgs" id="globalChatMsgs"></div>
+  <div class="chat-input-wrap">
+    <div style="display:flex;gap:6px;margin-bottom:8px;">
+      <button class="nav-btn" style="flex:1;font-size:12px;" onclick="showGlobalTipModal()">💎 Tip (0.5%)</button>
+ 
+    </div>
+    <div class="chat-input-row">
+      <textarea class="chat-input" id="globalChatInput" placeholder="Send a message..." rows="1"></textarea>
+      <button class="chat-send" onclick="sendGlobalChat()">Send</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modals (Tip, Giveaway, Go Live, End Stream) -->
+<div class="modal-overlay" id="globalTipModal">
+  <div class="modal">
+    <h3>💎 Global Tip</h3>
+    <p>Tip a user in global chat (0.5% fee)</p>
+    <input type="text" class="modal-input" id="globalTipRecipient" placeholder="Recipient username">
+    <input type="number" class="modal-input" id="globalTipAmount" placeholder="Amount in SOL" step="0.001" min="0.001">
+    <div class="modal-info">
+      <div class="modal-row"><span class="modal-label">You send:</span><span class="modal-val" id="globalTipTotal">0 SOL</span></div>
+      <div class="modal-row"><span class="modal-label">Recipient gets (99.5%):</span><span class="modal-val green" id="globalTipRecv">0 SOL</span></div>
+      <div class="modal-row"><span class="modal-label">Platform fee (0.5%):</span><span class="modal-val yellow" id="globalTipFee">0 SOL</span></div>
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" onclick="closeModal('globalTipModal')">Cancel</button>
+      <button class="modal-btn confirm green" onclick="sendGlobalTip()">💎 Send Tip</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="streamTipModal">
+  <div class="modal">
+    <h3>💎 Stream Tip</h3>
+    <p>Tip the streamer (20% platform fee)</p>
+    <div style="padding:10px;background:var(--bg);border-radius:6px;margin-bottom:12px;">
+      <span style="color:var(--text2);">Tipping:</span> <strong id="streamTipRecipient">Streamer</strong>
+    </div>
+    <input type="number" class="modal-input" id="streamTipAmount" placeholder="Amount in SOL" step="0.001" min="0.001">
+    <div class="modal-info">
+      <div class="modal-row"><span class="modal-label">You send:</span><span class="modal-val" id="streamTipTotal">0 SOL</span></div>
+      <div class="modal-row"><span class="modal-label">Streamer gets (80%):</span><span class="modal-val green" id="streamTipRecv">0 SOL</span></div>
+      <div class="modal-row"><span class="modal-label">Platform fee (20%):</span><span class="modal-val yellow" id="streamTipFee">0 SOL</span></div>
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" onclick="closeModal('streamTipModal')">Cancel</button>
+      <button class="modal-btn confirm green" onclick="sendStreamTip()">💎 Send Tip</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="globalGiveawayModal">
+  <div class="modal">
+    <h3>🎁 Global Giveaway</h3>
+    <p>Give SOL to active users (0.9% fee)</p>
+    <input type="number" class="modal-input" id="globalGiveawayAmount" placeholder="Total amount in SOL" step="0.01" min="0.01">
+    <input type="number" class="modal-input" id="globalGiveawayRecipients" placeholder="Max recipients" min="1" max="100" value="10">
+    <div class="modal-info">
+      <div class="modal-row"><span class="modal-label">Pool:</span><span class="modal-val green" id="globalGwPool">0 SOL</span></div>
+      <div class="modal-row"><span class="modal-label">Per user:</span><span class="modal-val green" id="globalGwPer">0 SOL</span></div>
+      <div class="modal-row"><span class="modal-label">Fee (0.9%):</span><span class="modal-val yellow" id="globalGwFee">0 SOL</span></div>
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" onclick="closeModal('globalGiveawayModal')">Cancel</button>
+      <button class="modal-btn confirm" onclick="createGlobalGiveaway()">🎁 Create</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="streamGiveawayModal">
+  <div class="modal">
+    <h3>🎁 Stream Giveaway</h3>
+    <p>Give SOL to viewers (20% fee)</p>
+    <input type="number" class="modal-input" id="streamGiveawayAmount" placeholder="Total amount in SOL" step="0.01" min="0.01">
+    <input type="number" class="modal-input" id="streamGiveawayRecipients" placeholder="Max recipients" min="1" max="100" value="10">
+    <div class="modal-info">
+      <div class="modal-row"><span class="modal-label">Pool (80%):</span><span class="modal-val green" id="streamGwPool">0 SOL</span></div>
+      <div class="modal-row"><span class="modal-label">Per user:</span><span class="modal-val green" id="streamGwPer">0 SOL</span></div>
+      <div class="modal-row"><span class="modal-label">Fee (20%):</span><span class="modal-val yellow" id="streamGwFee">0 SOL</span></div>
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" onclick="closeModal('streamGiveawayModal')">Cancel</button>
+      <button class="modal-btn confirm" onclick="createStreamGiveaway()">🎁 Create</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="goLiveModal">
+  <div class="modal" style="width:450px;">
+    <h3>🔴 Go Live</h3>
+    <p>Start streaming to your audience</p>
+    <input type="text" class="modal-input" id="goLiveTitle" placeholder="Stream title">
+    <select class="modal-input" id="goLiveCategory" style="cursor:pointer;">
+      <option value="gaming">Gaming</option>
+      <option value="irl">IRL</option>
+      <option value="music">Music</option>
+      <option value="crypto">Crypto</option>
+      <option value="creative">Creative</option>
+    </select>
+    <div id="streamKeySection" style="display:none;margin-top:16px;padding:14px;background:var(--bg);border-radius:8px;">
+      <div style="font-size:13px;color:var(--text2);margin-bottom:10px;">📡 Stream Settings (Use in OBS)</div>
+      <div style="margin-bottom:8px;">
+        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">RTMP URL</div>
+        <div style="display:flex;gap:6px;">
+          <input class="modal-input" id="rtmpUrl" readonly style="flex:1;margin:0;font-size:12px;font-family:monospace;">
+          <button class="modal-btn confirm" style="flex:0;padding:8px 12px;" onclick="copyText('rtmpUrl')">Copy</button>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">Stream Key</div>
+        <div style="display:flex;gap:6px;">
+          <input class="modal-input" id="streamKeyInput" type="password" readonly style="flex:1;margin:0;font-size:12px;font-family:monospace;">
+          <button class="modal-btn cancel" style="flex:0;padding:8px 12px;" onclick="toggleKeyVisibility()">Show</button>
+          <button class="modal-btn confirm" style="flex:0;padding:8px 12px;" onclick="copyText('streamKeyInput')">Copy</button>
+        </div>
+      </div>
+      <div style="margin-top:12px;padding:10px;background:rgba(0,245,147,.1);border-radius:6px;font-size:12px;">
+        <strong>Playback ID:</strong> <span id="playbackIdDisplay" style="font-family:monospace;"></span>
+      </div>
+    </div>
+    <div class="modal-btns" style="margin-top:16px;">
+      <button class="modal-btn cancel" onclick="closeModal('goLiveModal')">Cancel</button>
+      <button class="modal-btn confirm" id="goLiveBtn" onclick="createStream()">🔴 Get Stream Key</button>
+      <button class="modal-btn confirm green" id="goLiveNowBtn" style="display:none;" onclick="goLiveNow()">🚀 Go Live Now</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="endStreamModal">
+  <div class="modal">
+    <h3>⏹️ End Stream</h3>
+    <p>Are you sure you want to end your live stream?</p>
+    <div class="modal-btns" style="margin-top:20px;">
+      <button class="modal-btn cancel" onclick="closeModal('endStreamModal')">Cancel</button>
+      <button class="modal-btn confirm red" onclick="endMyStream()">End Stream</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="profileTipModal">
+  <div class="modal">
+    <h3>💎 Tip User</h3>
+    <p>Send SOL directly (0.5% fee)</p>
+    <div style="padding:10px;background:var(--bg);border-radius:6px;margin-bottom:12px;">
+      <span style="color:var(--text2);">Tipping:</span> <strong id="profileTipRecipient">User</strong>
+    </div>
+    <input type="number" class="modal-input" id="profileTipAmount" placeholder="Amount in SOL" step="0.001" min="0.001">
+    <div class="modal-btns">
+      <button class="modal-btn cancel" onclick="closeModal('profileTipModal')">Cancel</button>
+      <button class="modal-btn confirm green" onclick="sendProfileTip()">💎 Send Tip</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== CONFIG ====================
+const CONFIG = {
+  BACKEND: "https://rrasd12ww-streamos.hf.space",
+  PROGRAM_ID: "6cNWwNkU1TSUN86Ctx6kd3EUSAqGt75dLR4Ws9g5VCAF",
+  TREASURY: "FtMJWW7iorHSQga1oTDti8JZFcDsmdoB1NvRhMgV6fd1",
+  RPC: "https://api.devnet.solana.com",
+  LIVEPEER_PLAYER_URL: "https://lvpr.tv", // Livepeer player embed base URL
+  FEES: {
+    GLOBAL_TIP: 0.005,
+    GLOBAL_GIVEAWAY: 0.009,
+    STREAM_TIP: 0.20,
+    STREAM_GIVEAWAY: 0.20
+  }
+};
+
+// ==================== STATE ====================
+let wallet = null;
+let publicKey = null;
+let username = null;
+let connection = null;
+let currentStream = null;
+let myActiveStream = null;
+let globalChatOpen = false;
+let lastGlobalTime = 0;
+let lastStreamTime = 0;
+let following = new Set();
+let currentProfileWallet = null;
+let pendingStream = null;
+
+// ==================== INITIALIZATION ====================
+document.addEventListener('DOMContentLoaded', () => {
+  window.Buffer = buffer.Buffer;
+  connection = new solanaWeb3.Connection(CONFIG.RPC, 'confirmed');
+  
+  const saved = localStorage.getItem('delvx_session');
+  if (saved) {
+    const s = JSON.parse(saved);
+    username = s.username;
+    if (window.solana?.isPhantom) {
+      autoReconnect();
+    }
+  }
+  
+  setupInputListeners();
+});
+
+function setupInputListeners() {
+  // Tip calculations
+  ['globalTipAmount', 'streamTipAmount', 'profileTipAmount'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', () => updateTipCalc(id));
+    }
+  });
+  
+  // Giveaway calculations
+  ['globalGiveawayAmount', 'globalGiveawayRecipients'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', updateGlobalGwCalc);
+  });
+  ['streamGiveawayAmount', 'streamGiveawayRecipients'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', updateStreamGwCalc);
+  });
+  
+  // Chat enter key
+  document.getElementById('globalChatInput')?.addEventListener('keypress', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendGlobalChat(); }
+  });
+  document.getElementById('streamChatInput')?.addEventListener('keypress', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendStreamChat(); }
+  });
+}
+
+function updateTipCalc(inputId) {
+  const amt = parseFloat(document.getElementById(inputId).value) || 0;
+  const isStream = inputId.includes('stream');
+  const feeRate = isStream ? CONFIG.FEES.STREAM_TIP : CONFIG.FEES.GLOBAL_TIP;
+  const fee = amt * feeRate;
+  const recv = amt - fee;
+  
+  const prefix = inputId.replace('Amount', '');
+  document.getElementById(prefix + 'Total').textContent = `${amt.toFixed(4)} SOL`;
+  document.getElementById(prefix + 'Recv').textContent = `${recv.toFixed(4)} SOL`;
+  document.getElementById(prefix + 'Fee').textContent = `${fee.toFixed(6)} SOL`;
+}
+
+function updateGlobalGwCalc() {
+  const amt = parseFloat(document.getElementById('globalGiveawayAmount').value) || 0;
+  const recipients = parseInt(document.getElementById('globalGiveawayRecipients').value) || 1;
+  const fee = amt * CONFIG.FEES.GLOBAL_GIVEAWAY;
+  const pool = amt - fee;
+  const per = pool / recipients;
+  document.getElementById('globalGwPool').textContent = `${pool.toFixed(4)} SOL`;
+  document.getElementById('globalGwPer').textContent = `${per.toFixed(6)} SOL`;
+  document.getElementById('globalGwFee').textContent = `${fee.toFixed(6)} SOL`;
+}
+
+function updateStreamGwCalc() {
+  const amt = parseFloat(document.getElementById('streamGiveawayAmount').value) || 0;
+  const recipients = parseInt(document.getElementById('streamGiveawayRecipients').value) || 1;
+  const fee = amt * CONFIG.FEES.STREAM_GIVEAWAY;
+  const pool = amt - fee;
+  const per = pool / recipients;
+  document.getElementById('streamGwPool').textContent = `${pool.toFixed(4)} SOL`;
+  document.getElementById('streamGwPer').textContent = `${per.toFixed(6)} SOL`;
+  document.getElementById('streamGwFee').textContent = `${fee.toFixed(6)} SOL`;
+}
+
+// ==================== WALLET ====================
+async function connectWallet() {
+  if (!window.solana?.isPhantom) {
+    alert('Please install Phantom wallet!\nhttps://phantom.app');
+    return;
+  }
+  
+  const btn = document.getElementById('connectBtn');
+  btn.disabled = true;
+  btn.innerHTML = 'Connecting...';
+  
+  try {
+    const resp = await window.solana.connect();
+    publicKey = resp.publicKey.toString();
+    wallet = window.solana;
+    
+    document.getElementById('walletInfo').style.display = 'block';
+    document.getElementById('walletAddr').textContent = publicKey;
+    document.getElementById('enterBtn').style.display = 'block';
+    btn.innerHTML = '✅ Connected';
+    btn.style.background = 'var(--green)';
+    btn.style.color = '#000';
+    
+    updateBalance();
+  } catch (e) {
+    console.error('Wallet error:', e);
+    btn.disabled = false;
+    btn.innerHTML = '👻 Connect Phantom';
+  }
+}
+
+async function autoReconnect() {
+  if (!window.solana?.isPhantom) return;
+  
+  try {
+    const resp = await window.solana.connect({ onlyIfTrusted: true });
+    publicKey = resp.publicKey.toString();
+    wallet = window.solana;
+    
+    // Check if user exists in saved session
+    const saved = localStorage.getItem('delvx_session');
+    if (saved) {
+      const session = JSON.parse(saved);
+      
+      // Only auto-enter if same wallet
+      if (session.wallet === publicKey) {
+        username = session.username;
+        
+        // Skip signing, just enter app directly
+        document.getElementById('authOverlay').classList.add('hidden');
+        document.getElementById('app').classList.add('active');
+        document.getElementById('displayName').textContent = username;
+        document.getElementById('userAvatar').src = `https://api.dicebear.com/7.x/identicon/svg?seed=${publicKey}`;
+        
+        loadStreams();
+        loadSidebar();
+        startChatPolling();
+        updateBalance();
+        
+        setInterval(updateBalance, 30000);
+        
+        try {
+          checkMyActiveStream();
+          setInterval(checkMyActiveStream, 10000);
+        } catch (e) {}
+        
+        return;
+      }
+    }
+    
+    // Different wallet or no session - show login
+    document.getElementById('walletInfo').style.display = 'block';
+    document.getElementById('walletAddr').textContent = publicKey;
+    document.getElementById('enterBtn').style.display = 'block';
+    document.getElementById('connectBtn').innerHTML = '✅ Connected';
+    document.getElementById('connectBtn').style.background = 'var(--green)';
+    document.getElementById('connectBtn').style.color = '#000';
+    
+  } catch (e) {
+    console.log('Auto-reconnect failed');
+  }
+}
+async function updateBalance() {
+  if (!publicKey || !connection) return;
+  try {
+    const balance = await connection.getBalance(new solanaWeb3.PublicKey(publicKey));
+    document.getElementById('solBalance').textContent = `◎ ${(balance / 1e9).toFixed(4)}`;
+  } catch (e) {}
+}
+
+// ==================== ENTER APP ====================
+async function enterApp() {
+  const usernameInput = document.getElementById('usernameInput').value.trim();
+  
+  if (!publicKey) {
+    alert('Please connect wallet first');
+    return;
+  }
+  
+  username = usernameInput || localStorage.getItem('delvx_username') || `user_${publicKey.slice(0,6)}`;
+  
+  // Sign and register
+  try {
+    const timestamp = Math.floor(Date.now() / 1000);
+    const message = `Delvx: Register ${username} with wallet ${publicKey} at ${timestamp}`;
+    
+    const encoded = new TextEncoder().encode(message);
+    const signed = await wallet.signMessage(encoded, "utf8");
+    const signature = btoa(String.fromCharCode(...signed.signature));
+    
+    const response = await fetch(`${CONFIG.BACKEND}/users/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username,
+        wallet: publicKey,
+        message,
+        signature,
+        timestamp
+      })
+    });
+    
+    if (!response.ok) {
+      const err = await response.json();
+      console.log('Registration response:', err);
+    }
+    
+  } catch (e) {
+    console.log('Registration error:', e);
+    if (e.message?.includes('User rejected')) {
+      alert('You must sign to verify your wallet');
+      return;
+    }
+  }
+  
+  // Save session
+  localStorage.setItem('delvx_session', JSON.stringify({ username, wallet: publicKey }));
+  localStorage.setItem('delvx_username', username);
+  
+  // Show app
+  document.getElementById('authOverlay').classList.add('hidden');
+  document.getElementById('app').classList.add('active');
+  document.getElementById('displayName').textContent = username;
+  document.getElementById('userAvatar').src = `https://api.dicebear.com/7.x/identicon/svg?seed=${publicKey}`;
+  
+  // Load content - NO profile call
+  loadStreams();
+  loadSidebar();
+  startChatPolling();
+  updateBalance();
+  
+  setInterval(updateBalance, 30000);
+  
+  try {
+    checkMyActiveStream();
+    setInterval(checkMyActiveStream, 10000);
+  } catch (e) {}
+}
+
+// ==================== STREAMS ====================
+async function loadStreams(category = 'all') {
+  const grid = document.getElementById('streamsGrid');
+  grid.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">Loading...</div>';
+  
+  try {
+    const r = await fetch(`${CONFIG.BACKEND}/streams?live_only=false${category !== 'all' ? `&category=${category}` : ''}`);
+    const data = await r.json();
+    
+    if (data.streams?.length) {
+      grid.innerHTML = data.streams.map(s => createStreamCard(s)).join('');
+    } else {
+      grid.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">No streams available</div>';
+    }
+  } catch (e) {
+    grid.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">Failed to load streams</div>';
+  }
+}
+
+function createStreamCard(s) {
+  const thumbContent = s.is_live && s.playback_id 
+    ? `<iframe src="${CONFIG.LIVEPEER_PLAYER_URL}/?v=${s.playback_id}" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture" sandbox="allow-scripts allow-same-origin"></iframe>`
+    : `<img src="${s.thumbnail || 'https://picsum.photos/640/360'}" onerror="this.src='https://picsum.photos/640/360'">`;
+  
+  return `
+    <div class="stream-card" onclick="openStream('${s.stream_id}')">
+      <div class="stream-thumb">
+        ${thumbContent}
+        ${s.is_live ? '<div class="badge live">LIVE</div>' : ''}
+        <div class="badge viewers">👁️ ${formatNumber(s.viewers || 0)}</div>
+      </div>
+      <div class="stream-meta">
+        <img src="${s.owner_avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${s.owner_wallet}`}" onclick="event.stopPropagation(); openProfile('${s.owner_wallet}')">
+        <div class="stream-info">
+          <div class="stream-title">${escapeHtml(s.title)}</div>
+          <div class="stream-user" onclick="event.stopPropagation(); openProfile('${s.owner_wallet}')">${escapeHtml(s.owner_username || s.owner_display_name)}</div>
+          <div class="stream-cat">${s.category}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function filterCategory(cat) {
+  document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  loadStreams(cat);
+}
+
+function loadSidebar() {
+  fetch(`${CONFIG.BACKEND}/streams?live_only=true&limit=5`)
+    .then(r => r.json())
+    .then(data => {
+      const rec = document.getElementById('recommendedChannels');
+      if (data.streams?.length) {
+        rec.innerHTML = data.streams.map(s => `
+          <div class="channel" onclick="openStream('${s.stream_id}')">
+            <div class="ch-avatar">
+              <img src="${s.owner_avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${s.owner_wallet}`}">
+              <div class="live-dot"></div>
+            </div>
+            <div class="ch-info">
+              <div class="ch-name">${s.owner_username}</div>
+              <div class="ch-cat">${s.category}</div>
+            </div>
+            <div class="ch-viewers">${formatNumber(s.viewers)}</div>
+          </div>
+        `).join('');
+      } else {
+        rec.innerHTML = '<div style="padding:14px;color:var(--text3);font-size:12px;">No live streams</div>';
+      }
+    })
+    .catch(() => {});
+    
+  document.getElementById('followedChannels').innerHTML = '<div style="padding:14px;color:var(--text3);font-size:12px;">No followed channels</div>';
+}
+
+// ==================== STREAM VIEW WITH LIVEPEER EMBED ====================
+async function openStream(streamId) {
+  let stream = null;
+  
+  try {
+    const r = await fetch(`${CONFIG.BACKEND}/streams/${streamId}`);
+    if (r.ok) stream = await r.json();
+  } catch (e) {}
+  
+  if (!stream) {
+    showNotification('Error', 'Stream not found', 'error');
+    return;
+  }
+  
+  currentStream = stream;
+  
+  document.getElementById('streamTitle').textContent = stream.title;
+  document.getElementById('streamStreamer').textContent = stream.owner_username || stream.owner_display_name;
+  document.getElementById('streamCategory').textContent = stream.category;
+  document.getElementById('streamViewers').textContent = formatNumber(stream.viewers || 0);
+  document.getElementById('streamAvatar').src = stream.owner_avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${stream.owner_wallet}`;
+  document.getElementById('streamTipRecipient').textContent = stream.owner_username || stream.owner_display_name;
+  
+  // Embed Livepeer player iframe
+  const videoWrap = document.getElementById('videoWrap');
+  const placeholder = document.getElementById('videoPlaceholder');
+  
+  if (stream.is_live && stream.playback_id) {
+    // Use Livepeer's embed player
+    videoWrap.innerHTML = `
+      <iframe 
+        src="${CONFIG.LIVEPEER_PLAYER_URL}/?v=${stream.playback_id}" 
+        allowfullscreen 
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" 
+        sandbox="allow-scripts allow-same-origin"
+        style="width:100%;height:100%;border:none;">
+      </iframe>
+    `;
+  } else {
+    videoWrap.innerHTML = `
+      <div class="video-placeholder">
+        <div class="icon">📺</div>
+        <div>${stream.is_live ? 'Loading stream...' : 'Stream is offline'}</div>
+      </div>
+    `;
+  }
+  
+  document.getElementById('streamView').classList.add('active');
+  document.getElementById('browsePage').style.display = 'none';
+  document.getElementById('profilePage').style.display = 'none';
+  
+  document.getElementById('streamChatMsgs').innerHTML = '';
+  lastStreamTime = 0;
+  
+  try { fetch(`${CONFIG.BACKEND}/streams/${streamId}/join`, { method: 'POST' }); } catch(e) {}
+  
+  // Poll for stream status updates
+  startStreamPolling(streamId);
+}
+
+let streamPollInterval = null;
+
+function startStreamPolling(streamId) {
+  if (streamPollInterval) clearInterval(streamPollInterval);
+  
+  streamPollInterval = setInterval(async () => {
+    if (!currentStream || currentStream.stream_id !== streamId) {
+      clearInterval(streamPollInterval);
+      return;
+    }
+    
+    try {
+      const r = await fetch(`${CONFIG.BACKEND}/streams/${streamId}`);
+      if (r.ok) {
+        const updated = await r.json();
+        document.getElementById('streamViewers').textContent = formatNumber(updated.viewers || 0);
+        
+        // If stream went live and we don't have video
+        if (updated.is_live && updated.playback_id && !currentStream.playback_id) {
+          currentStream = updated;
+          const videoWrap = document.getElementById('videoWrap');
+          videoWrap.innerHTML = `
+            <iframe 
+              src="${CONFIG.LIVEPEER_PLAYER_URL}/?v=${updated.playback_id}" 
+              allowfullscreen 
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen" 
+              sandbox="allow-scripts allow-same-origin"
+              style="width:100%;height:100%;border:none;">
+            </iframe>
+          `;
+        }
+      }
+    } catch (e) {}
+  }, 5000);
+}
+
+function closeStream() {
+  if (streamPollInterval) {
+    clearInterval(streamPollInterval);
+    streamPollInterval = null;
+  }
+  
+  if (currentStream) {
+    try { fetch(`${CONFIG.BACKEND}/streams/${currentStream.stream_id}/leave`, { method: 'POST' }); } catch(e) {}
+  }
+  
+  currentStream = null;
+  document.getElementById('streamView').classList.remove('active');
+  document.getElementById('browsePage').style.display = 'block';
+  
+  // Clear video
+  document.getElementById('videoWrap').innerHTML = `
+    <div class="video-placeholder">
+      <div class="icon">📺</div>
+      <div>Stream ended</div>
+    </div>
+  `;
+}
+
+// ==================== PROFILE PAGE ====================
+function openMyProfile() {
+  openProfile(publicKey);
+}
+
+async function openProfile(walletAddress) {
+  if (!walletAddress) return;
+  
+  currentProfileWallet = walletAddress;
+  const isOwnProfile = walletAddress === publicKey;
+  
+  document.getElementById('browsePage').style.display = 'none';
+  document.getElementById('streamView').classList.remove('active');
+  document.getElementById('profilePage').style.display = 'block';
+  
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  
+  document.getElementById('profileContent').innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">Loading profile...</div>';
+  
+  try {
+    const r = await fetch(`${CONFIG.BACKEND}/users/${walletAddress}/profile`);
+    
+    // ADD THIS LINE - Skip if not found
+    if (!r.ok) {
+      document.getElementById('profileContent').innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">Profile not found</div>';
+      return;
+    }
+    
+    const data = await r.json();
+    
+    document.getElementById('profileAvatar').src = data.user.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${walletAddress}`;
+    document.getElementById('profileUsername').textContent = data.user.display_name || data.user.username;
+    document.getElementById('profileWallet').textContent = walletAddress.slice(0, 8) + '...' + walletAddress.slice(-8);
+    document.getElementById('profileFollowers').textContent = formatNumber(data.stats.followers);
+    document.getElementById('profileFollowing').textContent = formatNumber(data.stats.following);
+    document.getElementById('profileTipsReceived').textContent = data.stats.total_tips_received_sol.toFixed(2);
+    
+    document.getElementById('profileLiveBadge').style.display = data.is_live ? 'inline-flex' : 'none';
+    
+    const actionsDiv = document.getElementById('profileActions');
+    if (isOwnProfile) {
+      actionsDiv.innerHTML = `<button class="edit-btn" onclick="showNotification('Coming Soon', 'Profile editing coming soon!', 'success')">✏️ Edit Profile</button>`;
+    } else {
+      const isFollowing = following.has(walletAddress);
+      actionsDiv.innerHTML = `
+        <button class="follow-btn" onclick="toggleProfileFollow('${walletAddress}')">${isFollowing ? '✓ Following' : '❤️ Follow'}</button>
+        <button class="tip-btn" onclick="showProfileTipModal('${walletAddress}', '${data.user.username}')">💎 Tip</button>
+      `;
+    }
+    
+    loadProfileOverview(data);
+    
+  } catch (e) {
+    console.log('Profile error:', e);
+    document.getElementById('profileContent').innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">Could not load profile</div>';
+  }
+}
+function loadProfileOverview(data) {
+  document.querySelectorAll('.profile-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector('.profile-tab').classList.add('active');
+  
+  const content = document.getElementById('profileContent');
+  content.innerHTML = `
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="icon">💎</div>
+        <div class="value">${data.stats.total_tips_received_sol.toFixed(4)}</div>
+        <div class="label">SOL Received</div>
+      </div>
+      <div class="stat-card purple">
+        <div class="icon">📤</div>
+        <div class="value">${data.stats.total_tips_sent_sol.toFixed(4)}</div>
+        <div class="label">SOL Sent</div>
+      </div>
+      <div class="stat-card blue">
+        <div class="icon">📺</div>
+        <div class="value">${data.stats.streams_count}</div>
+        <div class="label">Streams</div>
+      </div>
+      <div class="stat-card orange">
+        <div class="icon">🎁</div>
+        <div class="value">${data.stats.giveaways_created}</div>
+        <div class="label">Giveaways</div>
+      </div>
+    </div>
+    
+    ${data.is_live && data.current_stream ? `
+      <div class="profile-section-title">🔴 Currently Live</div>
+      <div class="streams-grid" style="margin-bottom:24px;">
+                ${createStreamCard(data.current_stream)}
+      </div>
+    ` : ''}
+    
+    <div class="profile-section-title">💎 Recent Tips Received</div>
+    ${data.recent_tips_received.length > 0 ? `
+      <div class="tips-list">
+        ${data.recent_tips_received.map(t => `
+          <div class="tip-item">
+            <img src="https://api.dicebear.com/7.x/identicon/svg?seed=${t.sender_wallet}" onclick="openProfile('${t.sender_wallet}')">
+            <div class="info">
+              <div class="name" onclick="openProfile('${t.sender_wallet}')" style="cursor:pointer;">${escapeHtml(t.sender_username)}</div>
+              <div class="time">${timeAgo(t.timestamp)}</div>
+            </div>
+            <div class="amount">+${t.amount_sol.toFixed(4)} SOL</div>
+          </div>
+        `).join('')}
+      </div>
+    ` : '<div style="color:var(--text3);padding:20px;">No tips received yet</div>'}
+  `;
+}
+
+function switchProfileTab(tab) {
+  document.querySelectorAll('.profile-tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  
+  if (tab === 'overview') {
+    fetch(`${CONFIG.BACKEND}/users/${currentProfileWallet}/profile`)
+      .then(r => r.json())
+      .then(data => loadProfileOverview(data))
+      .catch(() => {});
+  } else if (tab === 'streams') {
+    loadProfileStreams();
+  } else if (tab === 'tips') {
+    loadProfileTips();
+  } else if (tab === 'followers') {
+    loadProfileFollowers();
+  }
+}
+
+async function loadProfileStreams() {
+  const content = document.getElementById('profileContent');
+  content.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">Loading...</div>';
+  
+  try {
+    const r = await fetch(`${CONFIG.BACKEND}/streams/user/${currentProfileWallet}`);
+    const data = await r.json();
+    
+    if (data.streams?.length) {
+      content.innerHTML = `
+        <div class="profile-section-title">📺 All Streams</div>
+        <div class="streams-grid">
+          ${data.streams.map(s => createStreamCard(s)).join('')}
+        </div>
+      `;
+    } else {
+      content.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">No streams yet</div>';
+    }
+  } catch (e) {
+    content.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">Failed to load streams</div>';
+  }
+}
+
+async function loadProfileTips() {
+  const content = document.getElementById('profileContent');
+  content.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">Loading...</div>';
+  
+  try {
+    const [received, sent] = await Promise.all([
+      fetch(`${CONFIG.BACKEND}/tips/user/${currentProfileWallet}?direction=received`).then(r => r.json()),
+      fetch(`${CONFIG.BACKEND}/tips/user/${currentProfileWallet}?direction=sent`).then(r => r.json())
+    ]);
+    
+    content.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+        <div>
+          <div class="profile-section-title">💎 Tips Received (${received.total})</div>
+          ${received.tips?.length ? `
+            <div class="tips-list">
+              ${received.tips.map(t => `
+                <div class="tip-item">
+                  <img src="https://api.dicebear.com/7.x/identicon/svg?seed=${t.sender_wallet}" onclick="openProfile('${t.sender_wallet}')">
+                  <div class="info">
+                    <div class="name" style="cursor:pointer;" onclick="openProfile('${t.sender_wallet}')">${escapeHtml(t.sender_username)}</div>
+                    <div class="time">${timeAgo(t.timestamp)}</div>
+                  </div>
+                  <div class="amount" style="color:var(--green);">+${t.amount_sol.toFixed(4)}</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div style="color:var(--text3);padding:20px;">No tips received</div>'}
+        </div>
+        <div>
+          <div class="profile-section-title">📤 Tips Sent (${sent.total})</div>
+          ${sent.tips?.length ? `
+            <div class="tips-list">
+              ${sent.tips.map(t => `
+                <div class="tip-item">
+                  <img src="https://api.dicebear.com/7.x/identicon/svg?seed=${t.recipient_wallet}" onclick="openProfile('${t.recipient_wallet}')">
+                  <div class="info">
+                    <div class="name" style="cursor:pointer;" onclick="openProfile('${t.recipient_wallet}')">${escapeHtml(t.recipient_username)}</div>
+                    <div class="time">${timeAgo(t.timestamp)}</div>
+                  </div>
+                  <div class="amount" style="color:var(--orange);">-${t.amount_sol.toFixed(4)}</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div style="color:var(--text3);padding:20px;">No tips sent</div>'}
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    content.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">Failed to load tips</div>';
+  }
+}
+
+async function loadProfileFollowers() {
+  const content = document.getElementById('profileContent');
+  content.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">Loading...</div>';
+  
+  try {
+    const [followers, followingData] = await Promise.all([
+      fetch(`${CONFIG.BACKEND}/users/${currentProfileWallet}/followers`).then(r => r.json()),
+      fetch(`${CONFIG.BACKEND}/users/${currentProfileWallet}/following`).then(r => r.json())
+    ]);
+    
+    content.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+        <div>
+          <div class="profile-section-title">👥 Followers (${followers.count})</div>
+          ${followers.followers?.length ? `
+            <div class="users-grid">
+              ${followers.followers.map(u => `
+                <div class="user-card" onclick="openProfile('${u.wallet}')">
+                  <img src="${u.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${u.wallet}`}">
+                  <div>
+                    <div class="name">${escapeHtml(u.display_name || u.username)}</div>
+                    <div class="stats">${u.followers || 0} followers</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div style="color:var(--text3);padding:20px;">No followers yet</div>'}
+        </div>
+        <div>
+          <div class="profile-section-title">💜 Following (${followingData.count})</div>
+          ${followingData.following?.length ? `
+            <div class="users-grid">
+              ${followingData.following.map(u => `
+                <div class="user-card" onclick="openProfile('${u.wallet}')">
+                  <img src="${u.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${u.wallet}`}">
+                  <div>
+                    <div class="name">${escapeHtml(u.display_name || u.username)}</div>
+                    <div class="stats">${u.followers || 0} followers</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div style="color:var(--text3);padding:20px;">Not following anyone</div>'}
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    content.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">Failed to load</div>';
+  }
+}
+
+function toggleProfileFollow(walletAddress) {
+  if (following.has(walletAddress)) {
+    following.delete(walletAddress);
+    fetch(`${CONFIG.BACKEND}/unfollow?follower=${publicKey}&streamer=${walletAddress}`, { method: 'POST' });
+  } else {
+    following.add(walletAddress);
+    fetch(`${CONFIG.BACKEND}/follow?follower=${publicKey}&streamer=${walletAddress}`, { method: 'POST' });
+  }
+  // Refresh profile
+  openProfile(walletAddress);
+}
+
+function showProfileTipModal(walletAddress, recipientUsername) {
+  document.getElementById('profileTipRecipient').textContent = recipientUsername;
+  document.getElementById('profileTipRecipient').dataset.wallet = walletAddress;
+  document.getElementById('profileTipAmount').value = '';
+  document.getElementById('profileTipModal').classList.add('active');
+}
+
+async function sendProfileTip() {
+  const recipientWallet = document.getElementById('profileTipRecipient').dataset.wallet;
+  const recipientUsername = document.getElementById('profileTipRecipient').textContent;
+  const amount = parseFloat(document.getElementById('profileTipAmount').value);
+  
+  if (!amount || amount <= 0) return alert('Enter valid amount');
+  
+  try {
+    const lamports = Math.floor(amount * 1e9);
+    const fee = Math.floor(lamports * CONFIG.FEES.GLOBAL_TIP);
+    const recipientAmount = lamports - fee;
+    
+    const transaction = new solanaWeb3.Transaction();
+    
+    transaction.add(
+      solanaWeb3.SystemProgram.transfer({
+        fromPubkey: new solanaWeb3.PublicKey(publicKey),
+        toPubkey: new solanaWeb3.PublicKey(recipientWallet),
+        lamports: recipientAmount
+      })
+    );
+    
+    transaction.add(
+      solanaWeb3.SystemProgram.transfer({
+        fromPubkey: new solanaWeb3.PublicKey(publicKey),
+        toPubkey: new solanaWeb3.PublicKey(CONFIG.TREASURY),
+        lamports: fee
+      })
+    );
+    
+    const { blockhash } = await connection.getLatestBlockhash();
+    transaction.recentBlockhash = blockhash;
+    transaction.feePayer = new solanaWeb3.PublicKey(publicKey);
+    
+    showNotification('Confirm', 'Approve in Phantom...', 'success');
+    
+    const signed = await wallet.signTransaction(transaction);
+    const sig = await connection.sendRawTransaction(signed.serialize());
+    await connection.confirmTransaction(sig);
+    
+    closeModal('profileTipModal');
+    showNotification('Tip Sent! 💎', `${recipientUsername} received ${(recipientAmount/1e9).toFixed(4)} SOL`, 'tip');
+    
+    await fetch(`${CONFIG.BACKEND}/tips/record`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sender_wallet: publicKey,
+        sender_username: username,
+        recipient_wallet: recipientWallet,
+        recipient_username: recipientUsername,
+        amount_lamports: lamports,
+        amount_sol: amount,
+        fee_lamports: fee,
+        fee_percent: 0.5,
+        tx_signature: sig,
+        tip_type: 'global'
+      })
+    });
+    
+    updateBalance();
+    openProfile(recipientWallet); // Refresh profile
+    
+  } catch (e) {
+    console.error('Tip error:', e);
+    if (!e.message?.includes('User rejected')) {
+      alert('Tip failed: ' + e.message);
+    }
+  }
+}
+
+// ==================== MY STREAM MANAGEMENT ====================
+async function checkMyActiveStream() {
+  if (!publicKey) return;
+  
+  try {
+    const r = await fetch(`${CONFIG.BACKEND}/streams/user/${publicKey}`);
+    if (!r.ok) return; // Don't error if fails
+    
+    const data = await r.json();
+    const liveStream = data.streams?.find(s => s.is_live);
+    
+    if (liveStream) {
+      myActiveStream = liveStream;
+      document.getElementById('myStreamBanner')?.classList.add('active');
+      document.getElementById('myStreamTitle').textContent = liveStream.title;
+      document.getElementById('goLiveNavBtn').textContent = '🟢 Live';
+      document.getElementById('goLiveNavBtn')?.classList.add('active');
+    } else {
+      myActiveStream = null;
+      document.getElementById('myStreamBanner')?.classList.remove('active');
+      document.getElementById('goLiveNavBtn').textContent = '🔴 Go Live';
+      document.getElementById('goLiveNavBtn')?.classList.remove('active');
+    }
+  } catch (e) {
+    console.log('Stream check failed:', e);
+  }
+}
+
+function previewMyStream() {
+  if (myActiveStream) {
+    openStream(myActiveStream.stream_id);
+  }
+}
+
+function confirmEndStream() {
+  document.getElementById('endStreamModal').classList.add('active');
+}
+
+async function endMyStream() {
+  if (!myActiveStream) return;
+  
+  try {
+    await fetch(`${CONFIG.BACKEND}/streams/${myActiveStream.stream_id}/end`, { method: 'POST' });
+    
+    closeModal('endStreamModal');
+    showNotification('Stream Ended', 'Your stream has been ended', 'success');
+    
+    myActiveStream = null;
+    document.getElementById('myStreamBanner').classList.remove('active');
+    document.getElementById('goLiveNavBtn').textContent = '🔴 Go Live';
+    document.getElementById('goLiveNavBtn').classList.remove('active');
+    
+    loadStreams();
+  } catch (e) {
+    showNotification('Error', 'Failed to end stream', 'error');
+  }
+}
+
+// ==================== GO LIVE ====================
+function showGoLiveModal() {
+  if (myActiveStream) {
+    previewMyStream();
+    return;
+  }
+  
+  document.getElementById('goLiveTitle').value = '';
+  document.getElementById('streamKeySection').style.display = 'none';
+  document.getElementById('goLiveBtn').textContent = '🔴 Get Stream Key';
+  document.getElementById('goLiveBtn').disabled = false;
+  document.getElementById('goLiveBtn').style.display = 'block';
+  document.getElementById('goLiveNowBtn').style.display = 'none';
+  document.getElementById('goLiveModal').classList.add('active');
+}
+
+async function createStream() {
+  const title = document.getElementById('goLiveTitle').value.trim();
+  const category = document.getElementById('goLiveCategory').value;
+  
+  if (!title) return alert('Enter stream title');
+  
+  const btn = document.getElementById('goLiveBtn');
+  btn.disabled = true;
+  btn.textContent = 'Creating...';
+  
+  try {
+    const r = await fetch(`${CONFIG.BACKEND}/streams/create/${publicKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, category })
+    });
+    
+    const data = await r.json();
+    
+    if (data.success && data.stream) {
+      pendingStream = data.stream;
+      
+      document.getElementById('rtmpUrl').value = data.stream.rtmp_url || 'rtmp://rtmp.livepeer.com/live';
+      document.getElementById('streamKeyInput').value = data.stream.stream_key;
+      document.getElementById('playbackIdDisplay').textContent = data.stream.playback_id || 'Pending...';
+      document.getElementById('streamKeySection').style.display = 'block';
+      
+      btn.style.display = 'none';
+      document.getElementById('goLiveNowBtn').style.display = 'block';
+      
+      showNotification('Stream Created!', 'Configure OBS, then click "Go Live Now"', 'success');
+    } else {
+      throw new Error('Failed to create stream');
+    }
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = '🔴 Get Stream Key';
+    showNotification('Error', 'Failed to create stream', 'error');
+  }
+}
+
+async function goLiveNow() {
+  if (!pendingStream) return;
+  
+  const btn = document.getElementById('goLiveNowBtn');
+  btn.disabled = true;
+  btn.textContent = 'Going Live...';
+  
+  try {
+    const r = await fetch(`${CONFIG.BACKEND}/streams/${pendingStream.stream_id}/go-live`, { method: 'POST' });
+    
+    if (r.ok) {
+      closeModal('goLiveModal');
+      showNotification('🔴 You are LIVE!', 'Your stream is now visible', 'success');
+      
+      myActiveStream = pendingStream;
+      myActiveStream.is_live = true;
+      
+      document.getElementById('myStreamBanner').classList.add('active');
+      document.getElementById('myStreamTitle').textContent = pendingStream.title;
+      document.getElementById('goLiveNavBtn').textContent = '🟢 Live';
+      document.getElementById('goLiveNavBtn').classList.add('active');
+      
+      loadStreams();
+      loadSidebar();
+      
+      pendingStream = null;
+    } else {
+      throw new Error('Failed to go live');
+    }
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = '🚀 Go Live Now';
+    showNotification('Error', 'Failed to go live', 'error');
+  }
+}
+
+function toggleKeyVisibility() {
+  const input = document.getElementById('streamKeyInput');
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+function copyText(id) {
+  const input = document.getElementById(id);
+  input.type = 'text';
+  input.select();
+  document.execCommand('copy');
+  input.type = id === 'streamKeyInput' ? 'password' : 'text';
+  showNotification('Copied!', 'Copied to clipboard', 'success');
+}
+
+// ==================== CHAT ====================
+function startChatPolling() {
+  setInterval(pollGlobalChat, 1500);
+  setInterval(pollStreamChat, 1500);
+}
+
+async function pollGlobalChat() {
+  try {
+    const r = await fetch(`${CONFIG.BACKEND}/chat/global?since=${lastGlobalTime}&username=${username}`);
+    const msgs = await r.json();
+    msgs.forEach(m => {
+      if (m.timestamp > lastGlobalTime) {
+        lastGlobalTime = m.timestamp;
+        addChatMessage('globalChatMsgs', m);
+      }
+    });
+  } catch (e) {}
+}
+
+async function pollStreamChat() {
+  if (!currentStream) return;
+  try {
+    const r = await fetch(`${CONFIG.BACKEND}/chat/stream/${currentStream.stream_id}?since=${lastStreamTime}&username=${username}`);
+    const msgs = await r.json();
+    msgs.forEach(m => {
+      if (m.timestamp > lastStreamTime) {
+        lastStreamTime = m.timestamp;
+        addChatMessage('streamChatMsgs', m);
+      }
+    });
+  } catch (e) {}
+}
+
+function addChatMessage(containerId, msg) {
+  const container = document.getElementById(containerId);
+  const div = document.createElement('div');
+  div.className = 'msg';
+  
+  if (msg.username === 'system') {
+    div.classList.add('system');
+    if (msg.metadata?.type === 'tip') div.classList.add('tip-msg');
+    if (msg.metadata?.type === 'giveaway') div.classList.add('giveaway-msg');
+    div.textContent = msg.text;
+  } else {
+    const color = stringToColor(msg.username);
+    div.innerHTML = `<span class="sender" style="color:${color}" onclick="openProfile('${msg.wallet}')">${escapeHtml(msg.username)}</span>: ${escapeHtml(msg.text)}`;
+  }
+  
+  if (msg.metadata?.type === 'giveaway' && msg.metadata?.giveaway_id) {
+    const claimBtn = document.createElement('button');
+    claimBtn.className = 'claim-btn';
+    claimBtn.textContent = `🎁 Claim ${msg.metadata.per_user_sol?.toFixed(4) || '?'} SOL`;
+    claimBtn.onclick = () => claimGiveaway(msg.metadata.giveaway_id);
+    div.appendChild(claimBtn);
+  }
+  
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+async function sendGlobalChat() {
+  const input = document.getElementById('globalChatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  
+  input.value = '';
+  const timestamp = Date.now();
+  
+  addChatMessage('globalChatMsgs', { username, text, timestamp, wallet: publicKey });
+  
+  try {
+    await fetch(`${CONFIG.BACKEND}/chat/global/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, text, timestamp, wallet: publicKey, metadata: {} })
+    });
+  } catch (e) {}
+}
+
+async function sendStreamChat() {
+  if (!currentStream) return;
+  
+  const input = document.getElementById('streamChatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  
+  input.value = '';
+  const timestamp = Date.now();
+  
+  addChatMessage('streamChatMsgs', { username, text, timestamp, wallet: publicKey });
+  
+  try {
+    await fetch(`${CONFIG.BACKEND}/chat/stream/${currentStream.stream_id}/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, text, timestamp, wallet: publicKey, metadata: {} })
+    });
+  } catch (e) {}
+}
+
+// ==================== TIPPING ====================
+function showGlobalTipModal() {
+  document.getElementById('globalTipRecipient').value = '';
+  document.getElementById('globalTipAmount').value = '';
+  document.getElementById('globalTipModal').classList.add('active');
+}
+
+function showStreamTipModal() {
+  if (!currentStream) return;
+  document.getElementById('streamTipAmount').value = '';
+  document.getElementById('streamTipModal').classList.add('active');
+}
+
+async function sendGlobalTip() {
+  const recipientUsername = document.getElementById('globalTipRecipient').value.trim();
+  const amount = parseFloat(document.getElementById('globalTipAmount').value);
+  
+  if (!recipientUsername) return alert('Enter recipient username');
+  if (!amount || amount <= 0) return alert('Enter valid amount');
+  
+  try {
+    const r = await fetch(`${CONFIG.BACKEND}/wallet/${recipientUsername}`);
+    if (!r.ok) return alert(`User "${recipientUsername}" not found`);
+    
+    const { wallet: recipientWallet } = await r.json();
+    
+    const lamports = Math.floor(amount * 1e9);
+    const fee = Math.floor(lamports * CONFIG.FEES.GLOBAL_TIP);
+    const recipientAmount = lamports - fee;
+    
+    const transaction = new solanaWeb3.Transaction();
+    transaction.add(
+      solanaWeb3.SystemProgram.transfer({
+        fromPubkey: new solanaWeb3.PublicKey(publicKey),
+        toPubkey: new solanaWeb3.PublicKey(recipientWallet),
+        lamports: recipientAmount
+      }),
+      solanaWeb3.SystemProgram.transfer({
+        fromPubkey: new solanaWeb3.PublicKey(publicKey),
+        toPubkey: new solanaWeb3.PublicKey(CONFIG.TREASURY),
+        lamports: fee
+      })
+    );
+    
+    const { blockhash } = await connection.getLatestBlockhash();
+    transaction.recentBlockhash = blockhash;
+    transaction.feePayer = new solanaWeb3.PublicKey(publicKey);
+    
+    const signed = await wallet.signTransaction(transaction);
+    const sig = await connection.sendRawTransaction(signed.serialize());
+    await connection.confirmTransaction(sig);
+    
+    closeModal('globalTipModal');
+    showNotification('Tip Sent! 💎', `${recipientUsername} received ${(recipientAmount/1e9).toFixed(4)} SOL`, 'tip');
+    
+    await fetch(`${CONFIG.BACKEND}/tips/record`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sender_wallet: publicKey, sender_username: username,
+        recipient_wallet: recipientWallet, recipient_username: recipientUsername,
+        amount_lamports: lamports, amount_sol: amount,
+        fee_lamports: fee, fee_percent: 0.5,
+        tx_signature: sig, tip_type: 'global'
+      })
+    });
+    
+    updateBalance();
+  } catch (e) {
+    if (!e.message?.includes('User rejected')) alert('Tip failed: ' + e.message);
+  }
+}
+
+async function sendStreamTip() {
+  if (!currentStream) return;
+  
+  const amount = parseFloat(document.getElementById('streamTipAmount').value);
+  if (!amount || amount <= 0) return alert('Enter valid amount');
+  
+  const streamerWallet = currentStream.owner_wallet;
+  const streamerName = currentStream.owner_username;
+  
+  try {
+    const lamports = Math.floor(amount * 1e9);
+    const fee = Math.floor(lamports * CONFIG.FEES.STREAM_TIP);
+    const streamerAmount = lamports - fee;
+    
+    const transaction = new solanaWeb3.Transaction();
+    transaction.add(
+      solanaWeb3.SystemProgram.transfer({
+        fromPubkey: new solanaWeb3.PublicKey(publicKey),
+        toPubkey: new solanaWeb3.PublicKey(streamerWallet),
+        lamports: streamerAmount
+      }),
+      solanaWeb3.SystemProgram.transfer({
+        fromPubkey: new solanaWeb3.PublicKey(publicKey),
+        toPubkey: new solanaWeb3.PublicKey(CONFIG.TREASURY),
+        lamports: fee
+      })
+    );
+    
+    const { blockhash } = await connection.getLatestBlockhash();
+    transaction.recentBlockhash = blockhash;
+    transaction.feePayer = new solanaWeb3.PublicKey(publicKey);
+    
+    const signed = await wallet.signTransaction(transaction);
+    const sig = await connection.sendRawTransaction(signed.serialize());
+    await connection.confirmTransaction(sig);
+    
+    closeModal('streamTipModal');
+    showNotification('Stream Tip! 💎', `${streamerName} received ${(streamerAmount/1e9).toFixed(4)} SOL`, 'tip');
+    
+    await fetch(`${CONFIG.BACKEND}/tips/record`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sender_wallet: publicKey, sender_username: username,
+        recipient_wallet: streamerWallet, recipient_username: streamerName,
+        amount_lamports: lamports, amount_sol: amount,
+        fee_lamports: fee, fee_percent: 20,
+        tx_signature: sig, tip_type: 'stream', stream_id: currentStream.stream_id
+      })
+    });
+    
+    updateBalance();
+  } catch (e) {
+    if (!e.message?.includes('User rejected')) alert('Tip failed: ' + e.message);
+  }
+}
+
+// ==================== GIVEAWAYS ====================
+function showGlobalGiveawayModal() {
+  document.getElementById('globalGiveawayAmount').value = '';
+  document.getElementById('globalGiveawayRecipients').value = '10';
+  document.getElementById('globalGiveawayModal').classList.add('active');
+}
+
+function showStreamGiveawayModal() {
+  if (!currentStream) return;
+  document.getElementById('streamGiveawayAmount').value = '';
+  document.getElementById('streamGiveawayRecipients').value = '10';
+  document.getElementById('streamGiveawayModal').classList.add('active');
+}
+
+async function createGlobalGiveaway() {
+  const amount = parseFloat(document.getElementById('globalGiveawayAmount').value);
+  const maxRecipients = parseInt(document.getElementById('globalGiveawayRecipients').value);
+  
+  if (!amount || amount <= 0) return alert('Enter valid amount');
+  if (!maxRecipients || maxRecipients < 1) return alert('Enter valid recipients');
+  
+  try {
+    const lamports = Math.floor(amount * 1e9);
+    const fee = Math.floor(lamports * CONFIG.FEES.GLOBAL_GIVEAWAY);
+    const pool = lamports - fee;
+    const perUser = Math.floor(pool / maxRecipients);
+    
+    const transaction = new solanaWeb3.Transaction();
+    transaction.add(
+      solanaWeb3.SystemProgram.transfer({
+        fromPubkey: new solanaWeb3.PublicKey(publicKey),
+        toPubkey: new solanaWeb3.PublicKey(CONFIG.TREASURY),
+        lamports: lamports
+      })
+    );
+    
+    const { blockhash } = await connection.getLatestBlockhash();
+    transaction.recentBlockhash = blockhash;
+    transaction.feePayer = new solanaWeb3.PublicKey(publicKey);
+    
+    const signed = await wallet.signTransaction(transaction);
+    const sig = await connection.sendRawTransaction(signed.serialize());
+    await connection.confirmTransaction(sig);
+    
+    closeModal('globalGiveawayModal');
+    showNotification('Giveaway Created! 🎁', `${(pool/1e9).toFixed(4)} SOL for ${maxRecipients} users`, 'success');
+    
+    await fetch(`${CONFIG.BACKEND}/giveaways/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        creator_wallet: publicKey, creator_username: username,
+        amount_lamports: lamports, amount_sol: amount,
+        pool_lamports: pool, pool_sol: pool / 1e9,
+        fee_lamports: fee, fee_percent: 0.9,
+        max_claims: maxRecipients,
+        per_user_lamports: perUser, per_user_sol: perUser / 1e9,
+        tx_signature: sig, giveaway_type: 'global', stream_id: null
+      })
+    });
+    
+    updateBalance();
+  } catch (e) {
+    if (!e.message?.includes('User rejected')) alert('Giveaway failed: ' + e.message);
+  }
+}
+
+async function createStreamGiveaway() {
+  if (!currentStream) return;
+  
+  const amount = parseFloat(document.getElementById('streamGiveawayAmount').value);
+  const maxRecipients = parseInt(document.getElementById('streamGiveawayRecipients').value);
+  
+  if (!amount || amount <= 0) return alert('Enter valid amount');
+  
+  try {
+    const lamports = Math.floor(amount * 1e9);
+    const fee = Math.floor(lamports * CONFIG.FEES.STREAM_GIVEAWAY);
+    const pool = lamports - fee;
+    const perUser = Math.floor(pool / maxRecipients);
+    
+    const transaction = new solanaWeb3.Transaction();
+    transaction.add(
+      solanaWeb3.SystemProgram.transfer({
+        fromPubkey: new solanaWeb3.PublicKey(publicKey),
+        toPubkey: new solanaWeb3.PublicKey(CONFIG.TREASURY),
+        lamports: lamports
+      })
+    );
+    
+    const { blockhash } = await connection.getLatestBlockhash();
+    transaction.recentBlockhash = blockhash;
+    transaction.feePayer = new solanaWeb3.PublicKey(publicKey);
+    
+    const signed = await wallet.signTransaction(transaction);
+    const sig = await connection.sendRawTransaction(signed.serialize());
+    await connection.confirmTransaction(sig);
+    
+    closeModal('streamGiveawayModal');
+    showNotification('Stream Giveaway! 🎁', `${(pool/1e9).toFixed(4)} SOL for ${maxRecipients} viewers`, 'success');
+    
+    await fetch(`${CONFIG.BACKEND}/giveaways/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        creator_wallet: publicKey, creator_username: username,
+        amount_lamports: lamports, amount_sol: amount,
+        pool_lamports: pool, pool_sol: pool / 1e9,
+        fee_lamports: fee, fee_percent: 20,
+        max_claims: maxRecipients,
+        per_user_lamports: perUser, per_user_sol: perUser / 1e9,
+        tx_signature: sig, giveaway_type: 'stream', stream_id: currentStream.stream_id
+      })
+    });
+    
+    updateBalance();
+  } catch (e) {
+    if (!e.message?.includes('User rejected')) alert('Giveaway failed: ' + e.message);
+  }
+}
+
+async function claimGiveaway(gwId) {
+  try {
+    const r = await fetch(`${CONFIG.BACKEND}/giveaways/${gwId}/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        giveaway_id: gwId, claimer_wallet: publicKey, claimer_username: username,
+        amount_lamports: 0, amount_sol: 0
+      })
+    });
+    
+    if (r.ok) {
+      showNotification('Claimed! 🎉', 'You received SOL from the giveaway!', 'success');
+      updateBalance();
+    } else {
+      const err = await r.json();
+      showNotification('Claim Failed', err.detail || 'Could not claim', 'error');
+    }
+  } catch (e) {
+    showNotification('Claim Failed', e.message, 'error');
+  }
+}
+
+// ==================== FOLLOW ====================
+function toggleFollow() {
+  if (!currentStream) return;
+  
+  const streamerWallet = currentStream.owner_wallet;
+  
+  if (following.has(streamerWallet)) {
+    following.delete(streamerWallet);
+    fetch(`${CONFIG.BACKEND}/unfollow?follower=${publicKey}&streamer=${streamerWallet}`, { method: 'POST' });
+    showNotification('Unfollowed', `You unfollowed ${currentStream.owner_username}`, 'success');
+  } else {
+    following.add(streamerWallet);
+    fetch(`${CONFIG.BACKEND}/follow?follower=${publicKey}&streamer=${streamerWallet}`, { method: 'POST' });
+    showNotification('Followed!', `You are now following ${currentStream.owner_username}`, 'success');
+  }
+  
+  const btn = document.getElementById('followBtn');
+  btn.innerHTML = following.has(streamerWallet) ? '✓ Following' : '❤️ Follow';
+  btn.style.background = following.has(streamerWallet) ? 'var(--bg3)' : 'var(--purple)';
+}
+
+// ==================== UI HELPERS ====================
+function showBrowse() {
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  document.getElementById('browseLink').classList.add('active');
+  document.getElementById('browsePage').style.display = 'block';
+  document.getElementById('profilePage').style.display = 'none';
+  document.getElementById('streamView').classList.remove('active');
+  loadStreams();
+}
+
+function showFollowing() {
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  document.getElementById('followingLink').classList.add('active');
+  document.getElementById('browsePage').style.display = 'block';
+  document.getElementById('profilePage').style.display = 'none';
+  document.getElementById('streamsGrid').innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2);">Follow channels to see them here!</div>';
+}
+
+function toggleGlobalChat() {
+  globalChatOpen = !globalChatOpen;
+  document.getElementById('globalPanel').classList.toggle('open', globalChatOpen);
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+}
+
+function showNotification(title, text, type = 'success') {
+  document.querySelectorAll('.notif').forEach(n => n.remove());
+  
+  const notif = document.createElement('div');
+  notif.className = `notif ${type}`;
+  notif.innerHTML = `
+    <button class="notif-close" onclick="this.parentElement.remove()">×</button>
+    <div class="notif-title">${title}</div>
+    <div class="notif-text">${text}</div>
+  `;
+  document.body.appendChild(notif);
+  setTimeout(() => notif.remove(), 5000);
+}
+
+// ==================== UTILITIES ====================
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text || '';
+  return div.innerHTML;
+}
+
+function formatNumber(num) {
+  if (num >= 1000000) return (num/1000000).toFixed(1) + 'M';
+  if (num >= 1000) return (num/1000).toFixed(1) + 'K';
+  return String(num);
+}
+
+function stringToColor(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return `hsl(${hash % 360}, 70%, 60%)`;
+}
+
+function timeAgo(timestamp) {
+  const seconds = Math.floor((Date.now() / 1000) - timestamp);
+  if (seconds < 60) return 'just now';
+  if (seconds < 3600) return Math.floor(seconds / 60) + 'm ago';
+  if (seconds < 86400) return Math.floor(seconds / 3600) + 'h ago';
+  return Math.floor(seconds / 86400) + 'd ago';
+}
+
+// Add this function
+async function signMessage(message) {
+  const encoded = new TextEncoder().encode(message);
+  const signed = await wallet.signMessage(encoded, "utf8");
+  return btoa(String.fromCharCode(...signed.signature));
+}
+
+async function enterApp() {
+  const usernameInput = document.getElementById('usernameInput').value.trim();
+  
+  if (!publicKey) {
+    alert('Please connect wallet first');
+    return;
+  }
+  
+  username = usernameInput || localStorage.getItem('delvx_username') || `user_${publicKey.slice(0,6)}`;
+  
+  // Register with signature
+  try {
+    const timestamp = Math.floor(Date.now() / 1000);
+    const message = `Delvx: Register ${username} with wallet ${publicKey} at ${timestamp}`;
+    
+    const encoded = new TextEncoder().encode(message);
+    const signed = await wallet.signMessage(encoded, "utf8");
+    const signature = btoa(String.fromCharCode(...signed.signature));
+    
+    await fetch(`${CONFIG.BACKEND}/users/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username,
+        wallet: publicKey,
+        message,
+        signature,
+        timestamp
+      })
+    });
+  } catch (e) {
+    console.log('Registration:', e);
+  }
+  
+  // Save session
+  localStorage.setItem('delvx_session', JSON.stringify({ username, wallet: publicKey }));
+  localStorage.setItem('delvx_username', username);
+  
+  // Show app
+  document.getElementById('authOverlay').classList.add('hidden');
+  document.getElementById('app').classList.add('active');
+  document.getElementById('displayName').textContent = username;
+  document.getElementById('userAvatar').src = `https://api.dicebear.com/7.x/identicon/svg?seed=${publicKey}`;
+  
+  // Load content
+  loadStreams();
+  loadSidebar();
+  startChatPolling();
+  updateBalance();
+  
+  setInterval(updateBalance, 30000);
+  
+  // Only check stream if function exists - with error handling
+  try {
+    if (typeof checkMyActiveStream === 'function') {
+      checkMyActiveStream();
+      setInterval(checkMyActiveStream, 10000);
+    }
+  } catch (e) {
+    console.log('Stream check skipped');
+  }
+}
+console.log('%c⚡ Delvx', 'color:#9147ff;font-size:24px;font-weight:bold;');
+console.log('%cDecentralized Streaming on Solana', 'color:#00f593;');
+</script>
+</body>
+</html>
